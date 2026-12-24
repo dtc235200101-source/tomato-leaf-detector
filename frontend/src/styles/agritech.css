@@ -1619,7 +1619,20 @@ body {
 
   .sidebar.open { transform: none; }
   .sidebar-backdrop.show { display: block; }
-  .sidebar-close { display: inline-flex; }
+  .sidebar-close {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 44px;
+    padding: 8px;
+    color: #14532d;
+    background: #e3f1e8;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .sidebar-close span:first-child { font-size: 24px; line-height: 1; }
   .mobile-menu { display: inline-flex; }
 }
 

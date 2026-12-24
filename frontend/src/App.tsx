@@ -102,6 +102,15 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
+
+  useEffect(() => {
     void Promise.all([getClasses(), getModels()])
       .then(([nextClasses, nextModels]) => {
         setClasses(nextClasses);
@@ -129,7 +138,7 @@ export default function App() {
       <aside className={`sidebar${menuOpen ? " open" : ""}`}>
         <div>
           <div className="sidebar-brand">
-            <a className="brand-logo" href="#overview" onClick={(event) => { event.preventDefault(); setTab("overview"); }}>
+            <a className="brand-logo" href="#overview" onClick={(event) => { event.preventDefault(); setTab("overview"); setMenuOpen(false); }}>
               <span className="mark">
                 <svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true">
                   <defs>
@@ -155,7 +164,7 @@ export default function App() {
               </strong>
             </a>
             <button type="button" className="sidebar-close" aria-label="Đóng menu" onClick={() => setMenuOpen(false)}>
-              ✕
+              <span aria-hidden="true">×</span><span>Đóng</span>
             </button>
           </div>
 
@@ -209,6 +218,7 @@ export default function App() {
                 type="button"
                 className="mobile-menu"
                 aria-label="Mở menu điều hướng"
+                aria-expanded={menuOpen}
                 onClick={() => setMenuOpen(true)}
               >
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
