@@ -192,8 +192,7 @@ export function DatasetPage({ classes }: { classes: ClassInfo[] }) {
             : `${formatNumber(value)} box`,
       };
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [boxFilter, classes, hasLiveStats]);
+  }, [boxFilter, classes, hasLiveStats, classStats]);
 
   const imageRows: BarRow[] = useMemo(
     () =>
@@ -208,8 +207,7 @@ export function DatasetPage({ classes }: { classes: ClassInfo[] }) {
         color: item.color,
         hint: `${splitCount("train", item.id, "images")} / ${splitCount("val", item.id, "images")} / ${splitCount("test", item.id, "images")}`,
       })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [classes, hasLiveStats],
+    [classes, hasLiveStats, classStats],
   );
 
   const apRows: BarRow[] = useMemo(

@@ -70,7 +70,7 @@ export function LivePage({ classes, models, view, onViewChange }: LivePageProps)
     let active = true;
     const tick = async () => {
       const video = videoRef.current;
-      if (active && !encoding && !hasInFlight() && video?.readyState === HTMLMediaElement.HAVE_CURRENT_DATA) {
+      if (active && !encoding && !hasInFlight() && video && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
         encoding = true;
         try {
           const blob = await encodeVideoFrame(video, imgsz);

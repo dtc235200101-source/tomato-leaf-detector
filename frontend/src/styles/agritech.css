@@ -2259,3 +2259,20 @@ body {
   font-size: clamp(11.5px, 0.1vw + 10px, 13px);
   color: var(--emerald-700);
 }
+
+/* These rules follow the fluid desktop styles so they also apply on phones. */
+@media (max-width: 1100px) {
+  .hero-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 720px) {
+  .disease-grid { grid-template-columns: minmax(0, 1fr); }
+  .bar-row { grid-template-columns: minmax(75px, 110px) minmax(0, 1fr) auto; gap: 0.4rem; }
+  .bar-value { min-width: 0; }
+  .history-panel { overflow-x: auto; }
+  .history-table { min-width: 480px; }
+  .header-right .btn-primary { display: none; }
+  .header-title { overflow-wrap: anywhere; }
+  .sidebar { max-width: 88vw; }
+  .upload-actions > button { flex: 1 1 100%; }
+}

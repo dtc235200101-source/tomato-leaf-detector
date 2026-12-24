@@ -107,7 +107,7 @@ export default function App() {
         setClasses(nextClasses);
         setModels(nextModels);
       })
-      .catch(() => setError("Không kết nối được backend local. Kiểm tra server đã chạy chưa."));
+      .catch(() => setError("Không kết nối được máy chủ. Hãy tải lại trang sau ít phút."));
   }, []);
 
   const ready = models.some((item) => item.available);
