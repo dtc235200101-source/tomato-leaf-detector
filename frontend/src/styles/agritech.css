@@ -1607,7 +1607,7 @@ body {
   .overview-split { grid-template-columns: 1fr; }
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1024px), (pointer: coarse) {
   .sidebar {
     position: fixed;
     top: 0;
@@ -1617,7 +1617,11 @@ body {
     box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);
   }
 
-  .sidebar.open { transform: none; }
+  .sidebar:not(.open) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .sidebar.open { transform: none; visibility: visible; }
   .sidebar-backdrop.show { display: block; }
   .sidebar-close {
     display: inline-flex;
