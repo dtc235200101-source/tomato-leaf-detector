@@ -41,6 +41,40 @@ class DatasetSplitsResponse(ApiModel):
     splits: list[SplitSummary]
 
 
+class DatasetImagePage(ApiModel):
+    split: str
+    total: int = Field(ge=0)
+    offset: int = Field(ge=0)
+    images: list[str]
+
+
+class SplitCount(ApiModel):
+    images: int = Field(ge=0)
+    boxes: int = Field(ge=0)
+
+
+class DatasetClassStats(ApiModel):
+    class_id: int = Field(ge=0)
+    slug: str
+    boxes_by_split: dict[str, int]
+    images_by_split: dict[str, int]
+
+
+class DatasetSourceStats(ApiModel):
+    source_id: str
+    license: str | None = None
+    source_url: str | None = None
+    images: int = Field(ge=0)
+
+
+class DatasetStatsResponse(ApiModel):
+    totals: SplitCount
+    classes: int = Field(ge=0)
+    splits: dict[str, SplitCount]
+    per_class: list[DatasetClassStats]
+    sources: list[DatasetSourceStats] = []
+
+
 class HealthResponse(ApiModel):
     status: str
     device: str

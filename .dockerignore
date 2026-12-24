@@ -9,6 +9,9 @@ frontend/dist
 data/raw
 data/interim
 data/processed
+data/external
+logs
+.tmp_check
 runs
 reports
 tests
@@ -16,6 +19,6 @@ weights
 *.pt
 *.onnx
 *.engine
-# The deploy checkpoint is the only weight shipped into the image.
-!deploy/model/best.pt
+# The exported graph is the only weight shipped into the image.
+!deploy/model/best.onnx
 .env

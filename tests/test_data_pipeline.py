@@ -1,5 +1,6 @@
 import csv
 import json
+from collections import Counter
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -7,6 +8,12 @@ from PIL import Image, ImageDraw
 from tomato_det.common.classes import load_classes
 from tomato_det.common.types import BoxRecord, ImageRecord
 from tomato_det.data.dedup import group_near_duplicates
+from tomato_det.data.expansion import (
+    audit_external_yolo_source,
+    build_expansion_plan,
+    load_expansion_config,
+    primary_class_counts_from_yolo,
+)
 from tomato_det.data.export_coco import export_coco
 from tomato_det.data.export_yolo import export_yolo
 from tomato_det.data.parse_plantdoc import parse_plantdoc_csv
@@ -155,3 +162,84 @@ def test_yolo_and_coco_exports_use_validated_coordinates(tmp_path: Path) -> None
     )
     assert coco["annotations"][0]["bbox"] == [1, 2, 10, 6]
     assert [category["id"] for category in coco["categories"]] == list(range(9))
+
+
+def test_expansion_config_has_balanced_and_complete_image_target() -> None:
+    config = load_expansion_config(ROOT / "configs" / "dataset_expansion.yaml")
+    plan = build_expansion_plan(config, Counter({"early_blight": 100, "healthy": 50}))
+
+    assert plan["target_images"] == 2300
+    assert sum(item["target"] for item in plan["classes"].values()) == 2300
+    assert plan["classes"]["early_blight"]["to_collect"] == 170
+    assert plan["target_splits"] == {"train": 1610, "val": 345, "test": 345}
+
+
+def test_external_yolo_audit_rejects_unknown_mappings_and_bad_boxes(tmp_path: Path) -> None:
+    source = tmp_path / "field_batch"
+    images = source / "images"
+    labels = source / "labels"
+    images.mkdir(parents=True)
+    labels.mkdir()
+    Image.new("RGB", (20, 20), "green").save(images / "leaf.jpg")
+    (labels / "leaf.txt").write_text("0 0.5 0.5 1.2 0.4\n", encoding="utf-8")
+    (source / "source.yaml").write_text(
+        "\n".join(
+            [
+                "source_id: field_batch",
+                "source_url: https://example.test/data",
+                "license: Documented permission",
+                "annotation_format: yolo_xywh_normalized",
+                "label_mapping:",
+                "  0: not_a_project_class",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    audit = audit_external_yolo_source(source, load_classes(ROOT / "configs" / "classes.yaml"))
+
+    assert not audit.accepted
+    assert any("Unknown project class slug" in issue for issue in audit.issues)
+
+
+def test_external_yolo_audit_accepts_complete_source(tmp_path: Path) -> None:
+    source = tmp_path / "field_batch"
+    images = source / "images"
+    labels = source / "labels"
+    images.mkdir(parents=True)
+    labels.mkdir()
+    Image.new("RGB", (20, 20), "green").save(images / "leaf.jpg")
+    (labels / "leaf.txt").write_text("0 0.5 0.5 0.5 0.5\n", encoding="utf-8")
+    (source / "source.yaml").write_text(
+        "\n".join(
+            [
+                "source_id: field_batch",
+                "source_url: https://example.test/data",
+                "license: Documented permission",
+                "annotation_format: yolo_xywh_normalized",
+                "label_mapping:",
+                "  0: early_blight",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    audit = audit_external_yolo_source(source, load_classes(ROOT / "configs" / "classes.yaml"))
+
+    assert audit.accepted
+    assert audit.image_count == 1
+    assert audit.labelled_image_count == 1
+    assert audit.box_count == 1
+
+
+def test_primary_class_counts_from_yolo_counts_each_image_once(tmp_path: Path) -> None:
+    labels = tmp_path / "labels"
+    (labels / "train").mkdir(parents=True)
+    (labels / "val").mkdir()
+    (labels / "train" / "a.txt").write_text("1 .5 .5 .2 .2\n1 .5 .5 .2 .2\n0 .5 .5 .2 .2\n")
+    (labels / "val" / "b.txt").write_text("3 .5 .5 .2 .2\n0 .5 .5 .2 .2\n")
+
+    classes = load_classes(ROOT / "configs" / "classes.yaml")
+    counts = primary_class_counts_from_yolo(tmp_path, classes)
+
+    assert counts == Counter({"septoria_leaf_spot": 1, "early_blight": 1})

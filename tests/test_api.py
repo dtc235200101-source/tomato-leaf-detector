@@ -141,7 +141,7 @@ def test_real_manager_reports_missing_checkpoint_without_crashing(
 
     assert models.status_code == 200
     assert models.json()[0]["available"] is False
-    assert models.json()[0]["reason"] == "Local checkpoint is missing"
+    assert models.json()[0]["reason"].startswith("Local checkpoint is missing")
     assert detect.status_code == 503
     assert detect.json()["code"] == "MODEL_UNAVAILABLE"
 
@@ -164,3 +164,59 @@ def test_production_app_serves_built_frontend_when_available(
     assert root.status_code == 200
     assert "Tomato UI" in root.text
     assert models.status_code == 200
+
+
+def test_dataset_gallery_is_paginated_and_rejects_unknown_split(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, client: TestClient
+) -> None:
+    from tomato_det.serving.routers import dataset
+
+    splits_dir = tmp_path / "splits"
+    splits_dir.mkdir()
+    (splits_dir / "train.txt").write_text(
+        "train/a.jpg\ntrain/b.jpg\ntrain/c.jpg\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(dataset, "SPLITS_DIR", splits_dir)
+
+    first_page = client.get("/api/dataset/images/train?offset=0&limit=2")
+    second_page = client.get("/api/dataset/images/train?offset=2&limit=2")
+    invalid = client.get("/api/dataset/images/other")
+
+    assert first_page.status_code == 200
+    assert first_page.json() == {
+        "split": "train",
+        "total": 3,
+        "offset": 0,
+        "images": ["train/a.jpg", "train/b.jpg"],
+    }
+    assert second_page.json()["images"] == ["train/c.jpg"]
+    assert invalid.status_code == 404
+
+
+def test_dataset_stats_counts_real_labels(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, client: TestClient
+) -> None:
+    from tomato_det.serving.routers import dataset
+
+    labels = tmp_path / "labels"
+    images = tmp_path / "images"
+    for split in ("train", "val", "test"):
+        (labels / split).mkdir(parents=True)
+        (images / split).mkdir(parents=True)
+    (labels / "train" / "a.txt").write_text(
+        "0 0.5 0.5 0.2 0.2\n1 0.5 0.5 0.2 0.2\n", encoding="utf-8"
+    )
+    (images / "train" / "a.jpg").write_bytes(b"x")
+    monkeypatch.setattr(dataset, "PROCESSED_LABELS", labels)
+    monkeypatch.setattr(dataset, "PROCESSED_IMAGES", images)
+    monkeypatch.setattr(dataset, "EXPANSION_REPORT", tmp_path / "missing.json")
+
+    payload = client.get("/api/dataset/stats")
+    assert payload.status_code == 200
+    stats = payload.json()
+    assert stats["totals"] == {"images": 1, "boxes": 2}
+    assert stats["splits"]["train"] == {"images": 1, "boxes": 2}
+    assert stats["per_class"][0]["boxes_by_split"]["train"] == 1
+    assert stats["per_class"][0]["images_by_split"]["train"] == 1
+    assert stats["per_class"][1]["boxes_by_split"]["train"] == 1
+    assert stats["sources"][0]["source_id"] == "plantdoc_object_detection"

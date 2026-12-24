@@ -1,0 +1,18 @@
+# Expanded dataset experiment: PlantDoc (719) + Zenodo/Roboflow tomato (1,581).
+# 2,300 images: 1,966 train / 265 val / 69 test (PlantDoc test kept unchanged).
+# CPU-only, so this stays a short run; metrics must still be reported with that limit.
+experiment_id: yolo11s_coco_2300
+model_id: yolo11s_coco
+architecture: yolo11s
+pretrained_weights: weights/bootstrap/yolo11s.pt
+data_yaml: data/processed/tomato_yolo/dataset.yaml
+run_dir: runs/yolo11s_coco_2300
+image_size: 320
+epochs: 10
+patience: 10
+batch: 4
+workers: 0
+optimizer: auto
+seed: 42
+device: cpu
+cache: false

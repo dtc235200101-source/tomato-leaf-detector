@@ -8,6 +8,7 @@ import {
   type ModelInfo,
 } from "./types";
 import { apiUrl } from "./endpoints";
+import { appendHistory } from "../lib/history";
 
 export class HttpApiError extends Error {
   readonly code: string;
@@ -44,6 +45,53 @@ export interface SplitSummary {
   samples: string[];
 }
 
+export interface DatasetImagePage {
+  split: string;
+  total: number;
+  offset: number;
+  images: string[];
+}
+
+export interface DatasetSplitCount {
+  images: number;
+  boxes: number;
+}
+
+export interface DatasetClassStats {
+  class_id: number;
+  slug: string;
+  boxes_by_split: Record<string, number>;
+  images_by_split: Record<string, number>;
+}
+
+export interface DatasetSourceStats {
+  source_id: string;
+  license: string | null;
+  source_url: string | null;
+  images: number;
+}
+
+export interface DatasetStats {
+  totals: DatasetSplitCount;
+  classes: number;
+  splits: Record<string, DatasetSplitCount>;
+  per_class: DatasetClassStats[];
+  sources: DatasetSourceStats[];
+}
+
+export async function getDatasetStats(): Promise<DatasetStats> {
+  const payload = await fetchJsonUnknown("/api/dataset/stats");
+  const value = payload as Partial<DatasetStats> | null;
+  if (
+    value === null || typeof value !== "object" ||
+    typeof value.totals !== "object" || value.totals === null ||
+    !Array.isArray(value.per_class) || !Array.isArray(value.sources)
+  ) {
+    throw new HttpApiError({ code: "INVALID_RESPONSE", message: "Invalid dataset stats" }, 200);
+  }
+  return value as DatasetStats;
+}
+
 export function datasetImage(split: string, imageId: string): string {
   const name = imageId.split("/").pop() ?? imageId;
   return apiUrl(`/api/dataset/image/${split}?name=${encodeURIComponent(name)}`);
@@ -62,6 +110,25 @@ export async function getDatasetSplits(): Promise<SplitSummary[]> {
       typeof (item as SplitSummary).count === "number" &&
       Array.isArray((item as SplitSummary).samples),
   );
+}
+
+export async function getDatasetImagePage(
+  split: string,
+  offset: number,
+  limit = 24,
+): Promise<DatasetImagePage> {
+  const payload = await fetchJsonUnknown(
+    `/api/dataset/images/${encodeURIComponent(split)}?offset=${offset}&limit=${limit}`,
+  );
+  const value = payload as Partial<DatasetImagePage> | null;
+  if (
+    value === null || typeof value !== "object" || typeof value.split !== "string" ||
+    typeof value.total !== "number" || typeof value.offset !== "number" ||
+    !Array.isArray(value.images) || !value.images.every((item) => typeof item === "string")
+  ) {
+    throw new HttpApiError({ code: "INVALID_RESPONSE", message: "Invalid gallery response" }, 200);
+  }
+  return value as DatasetImagePage;
 }
 
 async function fetchJsonUnknown(path: string): Promise<unknown> {
@@ -87,7 +154,7 @@ export function getModels(): Promise<ModelInfo[]> {
   return requestJson("/api/models", (payload): payload is ModelInfo[] => Array.isArray(payload) && payload.every(isModelInfo));
 }
 
-export function detectImage(
+export async function detectImage(
   file: File,
   options: { model: string; conf: number; iou: number; imgsz: number; maxDet: number },
 ): Promise<DetectResult> {
@@ -100,5 +167,10 @@ export function detectImage(
   });
   const body = new FormData();
   body.append("file", file);
-  return requestJson(`/api/detect?${query}`, isDetectResult, { method: "POST", body });
+  const result = await requestJson(`/api/detect?${query}`, isDetectResult, {
+    method: "POST",
+    body,
+  });
+  appendHistory(result);
+  return result;
 }

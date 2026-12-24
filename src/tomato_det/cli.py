@@ -9,6 +9,12 @@ from typing import Annotated
 
 import typer
 
+from tomato_det.data.expansion import (
+    audit_as_dict,
+    build_expansion_plan,
+    load_expansion_config,
+    primary_class_counts_from_yolo,
+)
 from tomato_det.data.inspect import inspect_dataset, prepare_dataset
 from tomato_det.eval.artifacts import create_evaluation_lock
 from tomato_det.eval.benchmark_latency import benchmark_detector, write_benchmark
@@ -46,6 +52,61 @@ def data_prepare(
         _render(prepare_dataset(config))
     except (FileExistsError, ValueError) as error:
         raise typer.BadParameter(str(error)) from error
+
+
+@data_app.command("expansion-plan")
+def data_expansion_plan(
+    config: Annotated[
+        Path, typer.Option("--config", help="Expansion target YAML")
+    ] = Path("configs/dataset_expansion.yaml"),
+    current_counts: Annotated[
+        Path | None,
+        typer.Option(
+            help="Optional JSON mapping: project class slug to current primary-image count"
+        ),
+    ] = None,
+    processed_yolo: Annotated[
+        Path | None,
+        typer.Option(help="Optional current YOLO export; counts its primary class per image"),
+    ] = None,
+) -> None:
+    """Show explicit per-class collection deficits for the 2,300-image target."""
+    from collections import Counter
+
+    loaded = load_expansion_config(config)
+    values: Counter[str] = Counter()
+    if current_counts is not None and processed_yolo is not None:
+        raise typer.BadParameter("Use either --current-counts or --processed-yolo, not both")
+    if current_counts is not None:
+        raw = json.loads(current_counts.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict) or not all(isinstance(value, int) for value in raw.values()):
+            raise typer.BadParameter(
+                "current-counts must be a JSON object of slug to integer count"
+            )
+        values.update(raw)
+    if processed_yolo is not None:
+        from tomato_det.common.classes import load_classes
+        from tomato_det.common.paths import config_path
+
+        classes = load_classes(config_path("classes.yaml"))
+        values.update(primary_class_counts_from_yolo(processed_yolo, classes))
+    _render(build_expansion_plan(loaded, values))
+
+
+@data_app.command("external-audit")
+def data_external_audit(
+    source: Annotated[
+        Path, typer.Option("--source", help="External source directory with source.yaml")
+    ],
+) -> None:
+    """Validate external YOLO data provenance and labels before it can be merged."""
+    from tomato_det.common.classes import load_classes
+    from tomato_det.common.paths import config_path
+
+    result = audit_as_dict(source, load_classes(config_path("classes.yaml")))
+    _render(result)
+    if not result["accepted"]:
+        raise typer.Exit(code=2)
 
 
 @app.command("version")

@@ -5,6 +5,13 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .env
+.env.*
+!.env.example
+!frontend/.env.example
+data/external/**
+!data/external/README.md
+logs/
+.tmp_check/
 
 # PlantDoc and generated artifacts; only documentation and split manifests are tracked.
 data/raw/**
@@ -22,4 +29,8 @@ weights/**/*.onnx
 weights/**/*.engine
 frontend/node_modules/
 frontend/dist/
+frontend/coverage/
+
+# Vercel CLI state and local service links
+.vercel/
 

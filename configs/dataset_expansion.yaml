@@ -1,0 +1,37 @@
+# Dataset expansion policy. This is a target plan, not a claim that these images
+# already exist. Every accepted image must have a provenance entry and valid bbox.
+target_images: 2300
+split_ratio:
+  train: 0.70
+  val: 0.15
+  test: 0.15
+seed: 42
+
+# Image-level target. For a multi-label image, the audit assigns a deterministic
+# primary class (the class with the most annotated boxes) only for quota reporting.
+target_primary_class_images:
+  early_blight: 270
+  septoria_leaf_spot: 270
+  bacterial_spot: 250
+  late_blight: 270
+  mosaic_virus: 230
+  yellow_virus: 260
+  leaf_mold: 240
+  spider_mites: 220
+  healthy: 290
+
+# Hold the current PlantDoc source TEST unchanged. The external test set is
+# collected independently and must never be used in model/threshold selection.
+evaluation_policy:
+  keep_plantdoc_source_test: true
+  required_external_test_images: 276
+  max_plantvillage_fraction_of_train: 0.30
+  require_field_images: true
+  minimum_field_images: 400
+
+source_policy:
+  accepted_licenses: ["CC BY 4.0", "CC0-1.0", "Documented permission"]
+  required_fields: [source_id, source_url, license, annotation_format, label_mapping]
+  require_object_detection_boxes: true
+  reject_unknown_labels: true
+  reject_near_duplicates_across_splits: true

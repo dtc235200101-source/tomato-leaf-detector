@@ -1,0 +1,24 @@
+# External source: Tomato Leaf Disease Detection Dataset (object detection, YOLOv8 export).
+# Downloaded from Zenodo (CC BY 4.0) and produced with Roboflow (export `v1i.yolov8`).
+#
+# - `label_mapping` maps every source class that belongs to our nine tomato classes.
+# - `Tomato___Target_Spot` has no matching project class and is dropped by the builder,
+#   never silently folded into another disease.
+# - Roboflow stores three augmented copies of each source photo (`*.rf.<hash>.jpg`);
+#   the builder keeps one copy per source photo before hashing.
+source_id: zenodo_tomato_roboflow_v1
+source_url: https://zenodo.org/records/20004230
+license: CC BY 4.0
+annotation_format: yolo_xywh_normalized
+images_dir: images
+labels_dir: labels
+label_mapping:
+  Tomato_Yellow_Leaf_Curl_Virus: yellow_virus
+  Tomato__Spider_Mites: spider_mites
+  Tomato___Bacterial_spot: bacterial_spot
+  Tomato___Early_blight: early_blight
+  Tomato___Late_blight: late_blight
+  Tomato___Leaf_Mold: leaf_mold
+  Tomato___Septoria_leaf_spot: septoria_leaf_spot
+  Tomato_mosaic_virus: mosaic_virus
+  healthy_leaf: healthy

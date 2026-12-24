@@ -2,12 +2,25 @@
 
 from __future__ import annotations
 
+import importlib.util
+import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from tomato_det.common.config import load_yaml
 from tomato_det.common.paths import config_path, project_root
+
+# Architecture -> the module the adapter needs at import time. Keeping this map
+# here lets status reporting stay honest without importing a heavy framework.
+RUNTIME_MODULES = {
+    "yolo11s": "ultralytics",
+    "yolo11s_onnx": "onnxruntime",
+}
+
+# Per-deployment checkpoint override; the allowed paths still come from app.yaml.
+CHECKPOINT_ENV_PREFIX = "TDET_CHECKPOINT_"
 
 
 class ModelUnavailableError(RuntimeError):
@@ -20,6 +33,17 @@ class ModelSpec:
     display_name: str
     architecture: str
     checkpoint: Path
+
+
+def checkpoint_env_var(model_id: str) -> str:
+    """Return the env var that may override one allowlisted model's checkpoint.
+
+    ``yolo11s_coco`` becomes ``TDET_CHECKPOINT_YOLO11S_COCO``. Deployments that
+    ship the graph at a different path (for example the committed
+    ``deploy/model/best.onnx`` on Vercel) set this instead of editing app.yaml.
+    """
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", model_id).strip("_").upper()
+    return f"{CHECKPOINT_ENV_PREFIX}{slug}"
 
 
 def load_model_specs(app_config_path: Path | None = None) -> dict[str, ModelSpec]:
@@ -35,7 +59,8 @@ def load_model_specs(app_config_path: Path | None = None) -> dict[str, ModelSpec
         missing = required.difference(raw)
         if missing:
             raise ValueError(f"Model {model_id} missing: {', '.join(sorted(missing))}")
-        checkpoint = Path(str(raw["checkpoint"]))
+        override = os.environ.get(checkpoint_env_var(str(model_id)), "").strip()
+        checkpoint = Path(override or str(raw["checkpoint"]))
         if not checkpoint.is_absolute():
             checkpoint = project_root() / checkpoint
         specs[str(model_id)] = ModelSpec(
@@ -49,8 +74,20 @@ def load_model_specs(app_config_path: Path | None = None) -> dict[str, ModelSpec
 
 def model_availability(spec: ModelSpec) -> tuple[bool, str | None]:
     if not spec.checkpoint.is_file():
-        return False, "Local checkpoint is missing"
+        # Include the resolved path so a deployed instance reports exactly which
+        # file path it tried to load.
+        return False, f"Local checkpoint is missing: {spec.checkpoint}"
     return True, None
+
+
+def missing_runtime(architecture: str) -> str | None:
+    """Return why this architecture cannot run here, or None when it can."""
+    module = RUNTIME_MODULES.get(architecture)
+    if module is None:
+        return f"No detector adapter is implemented for {architecture}"
+    if importlib.util.find_spec(module) is None:
+        return f"{module} is not installed"
+    return None
 
 
 def build_detector(model_id: str, *, app_config_path: Path | None = None) -> Any:
@@ -61,6 +98,13 @@ def build_detector(model_id: str, *, app_config_path: Path | None = None) -> Any
     available, reason = model_availability(spec)
     if not available:
         raise ModelUnavailableError(f"{model_id} is unavailable: {reason}")
+    runtime_problem = missing_runtime(spec.architecture)
+    if runtime_problem is not None:
+        raise ModelUnavailableError(f"{model_id} is unavailable: {runtime_problem}")
+    if spec.architecture == "yolo11s_onnx":
+        from tomato_det.models.onnx_detector import OnnxDetector
+
+        return OnnxDetector(model_id=spec.model_id, checkpoint=spec.checkpoint)
     if spec.architecture != "yolo11s":
         raise ModelUnavailableError(f"No detector adapter is implemented for {spec.architecture}")
     from tomato_det.models.yolo_detector import YoloDetector
