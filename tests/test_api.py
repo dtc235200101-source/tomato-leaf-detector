@@ -193,6 +193,22 @@ def test_dataset_gallery_is_paginated_and_rejects_unknown_split(
     assert invalid.status_code == 404
 
 
+def test_dataset_external_image_redirect_checks_manifest(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, client: TestClient
+) -> None:
+    from tomato_det.serving.routers import dataset
+
+    (tmp_path / "train.txt").write_text("train/a%20b.jpg\n", encoding="utf-8")
+    monkeypatch.setattr(dataset, "SPLITS_DIR", tmp_path)
+    monkeypatch.setenv("TDET_DATASET_BASE_URL", "https://example.org/images")
+    result = client.get(
+        "/api/dataset/image/train", params={"name": "a%20b.jpg"}, follow_redirects=False
+    )
+    assert result.status_code == 307
+    assert result.headers["location"] == "https://example.org/images/train/a%2520b.jpg"
+    assert client.get("/api/dataset/image/train?name=missing.jpg").status_code == 404
+
+
 def test_dataset_stats_counts_real_labels(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, client: TestClient
 ) -> None:

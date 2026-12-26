@@ -8,6 +8,8 @@ services:
     dockerContext: .
     healthCheckPath: /api/health
     envVars:
+      - key: TDET_DATASET_BASE_URL
+        value: https://huggingface.co/datasets/CUONG0707/tomato-leaf-dataset/resolve/main/images
       - key: TDET_DEVICE
         value: cpu
       - key: TDET_MAX_LOADED_MODELS

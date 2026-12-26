@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 from collections import Counter
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 
 from tomato_det.common.classes import load_classes
 from tomato_det.common.paths import config_path, project_root
@@ -176,10 +178,17 @@ def _source_stats(split_counts: dict[str, SplitCount]) -> list[DatasetSourceStat
     ]
 
 
-@router.get("/api/dataset/image/{split}")
-def image(split: str, name: str) -> FileResponse:
+@router.get("/api/dataset/image/{split}", response_model=None)
+def image(split: str, name: str) -> FileResponse | RedirectResponse:
     if split not in SPLIT_NAMES:
         raise HTTPException(status_code=404, detail="unknown split")
+    base_url = os.environ.get("TDET_DATASET_BASE_URL", "").strip().rstrip("/")
+    if base_url:
+        if not base_url.startswith("https://"):
+            raise HTTPException(status_code=503, detail="dataset storage URL must use HTTPS")
+        if name not in {Path(item).name for item in _read_split(split)}:
+            raise HTTPException(status_code=404, detail="image not found")
+        return RedirectResponse(f"{base_url}/{quote(split, safe='')}/{quote(name, safe='')}")
     path = _image_file(split, name)
     media_type = mimetypes.guess_type(path.name)[0] or "image/jpeg"
     return FileResponse(path, media_type=media_type)
