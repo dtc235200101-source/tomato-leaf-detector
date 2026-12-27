@@ -121,7 +121,8 @@ export default function App() {
 
   const ready = models.some((item) => item.available);
   const activeModel = models.find((item) => item.available)?.model_id ?? "chưa nạp model";
-  const goDetect = () => {
+  const goDetect = (view: DetectView = "upload") => {
+    setDetectView(view);
     setTab("detect");
     setMenuOpen(false);
   };
@@ -239,7 +240,7 @@ export default function App() {
                 <i aria-hidden="true" />
                 {ready ? "MODEL ONLINE" : "MODEL OFFLINE"}
               </span>
-              <button type="button" className="btn-primary" onClick={goDetect}>
+              <button type="button" className="btn-primary" onClick={() => goDetect()}>
                 Quét lá ngay
               </button>
             </div>
@@ -255,7 +256,7 @@ export default function App() {
         <main className="app-main">
           <div className="app-container">
             {tab === "overview" && (
-              <OverviewPage classes={classes} onGoDetect={goDetect} ready={ready} modelId={activeModel} />
+              <OverviewPage classes={classes} onGoDetect={goDetect} onGoLibrary={() => setTab("library")} ready={ready} modelId={activeModel} />
             )}
 
             {tab === "detect" && (
